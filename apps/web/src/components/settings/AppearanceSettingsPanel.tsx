@@ -378,6 +378,33 @@ export function AppearanceSettingsPanel() {
           }
         />
         <SettingsRow
+          {...searchableSetting("model-picker-hover")}
+          description={gt`In the model picker, hovering a provider shows its models without clicking it.`}
+          resetAction={
+            settings.modelPickerSelectProviderOnHover !==
+            DEFAULT_UNIFIED_SETTINGS.modelPickerSelectProviderOnHover ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset show models on provider hover to default`}
+                onClick={() =>
+                  updateSettings({
+                    modelPickerSelectProviderOnHover:
+                      DEFAULT_UNIFIED_SETTINGS.modelPickerSelectProviderOnHover,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.modelPickerSelectProviderOnHover}
+              onCheckedChange={(checked) =>
+                updateSettings({ modelPickerSelectProviderOnHover: Boolean(checked) })
+              }
+              aria-label={gt`Show models on provider hover`}
+            />
+          }
+        />
+        <SettingsRow
           {...searchableSetting("math-rendering")}
           description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}
           resetAction={

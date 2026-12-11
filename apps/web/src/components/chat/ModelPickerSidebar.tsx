@@ -1,6 +1,14 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import { type ProviderInstanceId } from "@t3tools/contracts";
-import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
+import {
+  memo,
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { msg, T, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -44,6 +52,8 @@ function describeUnavailableInstance(
   );
 }
 
+// Hover intent: a pointer crossing other providers on its way to the model list does not switch to them.
+const HOVER_SELECT_DELAY_MS = 120;
 const PICKER_TOOLTIP_SIDE = "left" as const;
 const PICKER_TOOLTIP_SIDE_OFFSET = 8;
 const RAIL_BUTTON_CLASS_NAME =
@@ -59,6 +69,8 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   getDisabledInstanceTooltip: ((entry: ProviderInstanceEntry) => string) | undefined;
   messageResolver: MessageResolver;
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
+  onHoverSelectStart: (instanceId: ProviderInstanceId | "favorites") => void;
+  onHoverSelectCancel: () => void;
   setHoveredInstanceId: Dispatch<SetStateAction<ProviderInstanceId | null>>;
 }) {
   const isUnavailable = !isProviderInstancePickerReady(props.entry);
@@ -81,12 +93,16 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
       )}
       data-provider-accent-color={props.entry.accentColor}
       onClick={() => !isDisabled && props.onSelectInstance(props.entry.instanceId)}
-      onMouseEnter={() => props.setHoveredInstanceId(props.entry.instanceId)}
-      onMouseLeave={() =>
+      onMouseEnter={() => {
+        props.setHoveredInstanceId(props.entry.instanceId);
+        if (!isDisabled) props.onHoverSelectStart(props.entry.instanceId);
+      }}
+      onMouseLeave={() => {
+        props.onHoverSelectCancel();
         props.setHoveredInstanceId((current) =>
           current === props.entry.instanceId ? null : current,
-        )
-      }
+        );
+      }}
       onFocus={() => props.setHoveredInstanceId(props.entry.instanceId)}
       onBlur={() =>
         props.setHoveredInstanceId((current) =>
@@ -149,12 +165,31 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   getDisabledInstanceTooltip?: (entry: ProviderInstanceEntry) => string;
   /** Pins an Add provider action under the scrolling provider list. */
   onAddProvider?: () => void;
+  /** When set, resting the pointer on a provider selects it without a click. */
+  onHoverSelectInstance?: (instanceId: ProviderInstanceId | "favorites") => void;
 }) {
   const m = useMessages();
   const showFavorites = props.showFavorites ?? true;
   const [hoveredInstanceId, setHoveredInstanceId] = useState<ProviderInstanceId | null>(null);
   const sidebarContentRef = useRef<HTMLDivElement>(null);
   const [selectedIndicatorTop, setSelectedIndicatorTop] = useState<number | null>(null);
+  const hoverSelectTimerRef = useRef<number | null>(null);
+  const cancelHoverSelect = () => {
+    if (hoverSelectTimerRef.current === null) return;
+    window.clearTimeout(hoverSelectTimerRef.current);
+    hoverSelectTimerRef.current = null;
+  };
+  const startHoverSelect = (instanceId: ProviderInstanceId | "favorites") => {
+    cancelHoverSelect();
+    const onHoverSelectInstance = props.onHoverSelectInstance;
+    if (!onHoverSelectInstance || instanceId === props.selectedInstanceId) return;
+    hoverSelectTimerRef.current = window.setTimeout(() => {
+      hoverSelectTimerRef.current = null;
+      onHoverSelectInstance(instanceId);
+    }, HOVER_SELECT_DELAY_MS);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the pending hover-select timer on unmount so a closed picker never fires a selection
+  useEffect(() => () => cancelHoverSelect(), []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the selected provider item's DOM offset to position the selection indicator
   useLayoutEffect(() => {
     const content = sidebarContentRef.current;
@@ -209,6 +244,8 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                       <Toolbar.Button
                         className={RAIL_BUTTON_CLASS_NAME}
                         onClick={() => props.onSelectInstance("favorites")}
+                        onMouseEnter={() => startHoverSelect("favorites")}
+                        onMouseLeave={cancelHoverSelect}
                         type="button"
                         aria-label={m(msg("Favorites"))}
                         aria-pressed={props.selectedInstanceId === "favorites"}
@@ -242,6 +279,8 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               getDisabledInstanceTooltip={props.getDisabledInstanceTooltip}
               messageResolver={m}
               onSelectInstance={props.onSelectInstance}
+              onHoverSelectStart={startHoverSelect}
+              onHoverSelectCancel={cancelHoverSelect}
               setHoveredInstanceId={setHoveredInstanceId}
             />
           ))}

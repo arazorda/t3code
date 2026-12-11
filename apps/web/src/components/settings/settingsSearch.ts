@@ -445,6 +445,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("reasoning effort thinking bars graph word label level composer")],
   },
   {
+    id: "model-picker-hover",
+    title: msg("Show models on provider hover"),
+    to: "/settings/appearance",
+    searchTerms: [msg("model picker provider hover switch select click rail sidebar")],
+  },
+  {
     id: "math-rendering",
     title: msg("Render math"),
     to: "/settings/appearance",
