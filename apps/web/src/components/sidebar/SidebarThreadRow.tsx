@@ -1764,6 +1764,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     const outline = variant === "outline";
     const multiline = variant === "folder-multiline" || outline;
     const inFolder = variant === "folder" || multiline;
+    // One-line folder rows have no line for the provider, so it leads the title instead.
+    const leadingProvider = variant === "folder" && shows("agents");
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -1840,8 +1842,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
-                // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                // Lines titles up with the folder name, past its chevron and icon. A leading
+                // provider icon takes the end of that indent, so the title stays put.
+                outline || leadingProvider ? "ps-3" : inFolder && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1872,6 +1875,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ) : null}
               </span>
             )}
+            {leadingProvider ? (
+              // As wide as the current icon alone: an earlier provider's icon spills into the
+              // indent, so every title starts at the same place.
+              <span
+                aria-hidden
+                data-testid="sidebar-row-leading-provider"
+                className="pointer-events-none flex w-3.5 shrink-0 items-center justify-end"
+              >
+                {providerIcon}
+              </span>
+            ) : null}
             {outline ? projectFavicon : null}
             {draftIndicator}
             {title}
